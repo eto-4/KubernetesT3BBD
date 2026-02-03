@@ -1,0 +1,194 @@
+# Credecials/Secret kube0
+apiVersion: v1
+data:
+  .dockerconfigjson: eyJhdXRocyI6eyJrdWJlMC5sYWNldGFuaWEuY2F0Ijp7InVzZXJuYW1lIjoiZ3J1cDMiLCJwYXNzd29yZCI6IkhiRlNlVkxYTE8xIiwiYXV0aCI6IlozSjFjRE02U0dKR1UyVldURmhNVHpFPSJ9fX0=
+kind: Secret
+metadata:
+  creationTimestamp: null
+  name: credencials-kube0
+  namespace: grup3
+type: kubernetes.io/dockerconfigjson
+
+---
+# Credencials/Secret PW DB
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mysql-pass
+  namespace: grup3
+type: Opaque
+data:
+  dbpassword: cGVwaXRv  # echo -n 'pepito' | base64
+
+---
+# Deployment principal 
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: desplegament-httpd
+  namespace: grup3
+  labels:
+    app: httpd
+    type: frontend
+spec:
+  selector:
+    matchLabels: 
+      app: httpd
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: httpd
+        type: frontend
+    spec:
+      containers:
+        - name: httpdcontainer-a
+          image: kube0.lacetania.cat/grup3/servidor.php:latest
+          ports:
+            - containerPort: 80
+              name: http-port
+          resources:
+            requests:
+              memory: "150Mi"   # 250 Mebibytes
+              cpu: "100m"       # 200 Millicores (0.2 de CPU)
+            limits:
+              memory: "250Mi"
+              cpu: "200m"
+      imagePullSecrets:
+        - name: credencials-kube0
+
+---
+# Petició d'espai mitjançant un Persistent Volume Claim al PVC
+apiVersion: apps/v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-provadir
+spec:
+  storageClassName: nfs-client
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+    storage: 5Gi
+
+---
+# Config map
+apiVersion: apps/v1
+kind: ConfigMap
+metadata:
+  name: mysql-initdb-config
+  namespace: grup3
+data:
+  init.sql: |
+      DROP USER IF EXISTS 'pepito'@'localhost';
+      DROP USER IF EXISTS 'juanito'@'%';
+      FLUSH PRIVILEGES;
+      CREATE USER 'pepito'@'localhost' IDENTIFIED BY '1234';
+      GRANT ALL PRIVILEGES ON *.* TO 'pepito'@'localhost' WITH GRANT OPTION;
+      CREATE USER 'juanito'@'%' IDENTIFIED BY '1234';
+      GRANT ALL PRIVILEGES ON *.* TO 'juanito'@'%' WITH GRANT OPTION;
+      FLUSH PRIVILEGES;
+
+      DROP DATABASE IF EXISTS p1docker;
+
+      CREATE DATABASE p1docker;
+
+      USE p1docker;
+
+      DROP TABLE IF EXISTS `productes`;
+      CREATE TABLE `productes` (
+        `idp` int NOT NULL,
+        `nomarticle` varchar(45) NOT NULL,
+        `preu` float DEFAULT NULL,
+        PRIMARY KEY (`idp`)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+      INSERT INTO `productes` VALUES (1,'Cargol del 7',0.1),(2,'Auriculars trencats',1.5),(3,'Somachigun',650.8),(4,'Plasters',5.99),(5,'Paquet Celtas',3.6);
+
+---
+# DB Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-deployment
+  labels:
+    app: mysql
+    type: backend
+  spec:
+    selector:
+      matchLabels:
+        app: mysql
+    replicas: 1
+    template:
+      metadata:
+        labels:
+          app: mysql
+          type: backend
+      spec:
+        conteiners:
+        - name: mysql-container
+          image: mysql:5.7
+          ports:
+            - containerPort: 3306
+              name: db-port
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-pass
+                  key: dbpassword
+          resources:
+            requests:
+              memory: "250Mi"  # 250 Mebibytes
+              cpu: "200m"      # 200 Millicores (0.2 de CPU)
+            limits:
+              memory: "250Mi"
+              cpu: "400m"
+          volumeMounts:
+          - name: vol1
+            mountPath: /var/lib/mysql
+          - name: mysql-initdb
+            mountPath: /docker-entrypoint-initdb.d
+        volumes:
+        - name: vol1
+          PersistentVolumeClaim:
+            claimName: pvc-provadir
+        - name: mysql-initdb
+          configMap:
+            name: mysql-initdb-config
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: clusterip-bd
+  namespace: grup3
+spec:
+  type: ClusterIP
+  selector:
+    app: mysql
+    type: backend
+  ports:
+    - port: 3306
+      targetPort: 3306
+  ClusterIP: 10.96.0.3
+
+---
+# Servei ClusterIP
+apiVersion: v1
+kind: Service
+metadata:
+  name: nodeport-httpd
+  namespace: grup3
+spec:
+  type: ClusterIP
+  selector:
+    app: httpd
+    type: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+  clusterIP: 10.96.3.104
+
