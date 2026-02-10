@@ -59,7 +59,7 @@ spec:
 
 ---
 # Petició d'espai mitjançant un Persistent Volume Claim al PVC
-apiVersion: apps/v1
+apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: pvc-provadir
@@ -73,7 +73,7 @@ spec:
 
 ---
 # Config map
-apiVersion: apps/v1
+apiVersion: v1
 kind: ConfigMap
 metadata:
   name: mysql-initdb-config
@@ -111,6 +111,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mysql-deployment
+  namespace: grup3
   labels:
     app: mysql
     type: backend
@@ -125,7 +126,7 @@ metadata:
           app: mysql
           type: backend
       spec:
-        conteiners:
+        containers:
         - name: mysql-container
           image: mysql:5.7
           ports:
@@ -172,7 +173,7 @@ spec:
   ports:
     - port: 3306
       targetPort: 3306
-  ClusterIP: 10.96.0.3
+  clusterIP: 10.96.3.110
 
 ---
 # Servei ClusterIP
