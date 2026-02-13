@@ -1,5 +1,5 @@
 <?php
-$link = mysqli_connect("10.96.3.110", "root", "pepito", "p1docker");
+$link = mysqli_connect("10.96.3.33", "root", "pepito", "p1docker");
 
 if (!$link) {
     die("Error de conexión: " . mysqli_connect_error());

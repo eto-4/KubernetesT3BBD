@@ -34,6 +34,7 @@ spec:
   selector:
     matchLabels: 
       app: httpd
+      type: frontend
   replicas: 1
   template:
     metadata:
@@ -43,6 +44,7 @@ spec:
     spec:
       containers:
         - name: httpdcontainer-a
+          imagePullPolicy: Always
           image: kube0.lacetania.cat/grup3/servidor.php:latest
           ports:
             - containerPort: 80
@@ -63,13 +65,14 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: pvc-provadir
+  namespace: grup3
 spec:
   storageClassName: nfs-client
   accessModes:
     - ReadWriteMany
   resources:
     requests:
-    storage: 5Gi
+      storage: 5Gi
 
 ---
 # Config map
@@ -80,30 +83,22 @@ metadata:
   namespace: grup3
 data:
   init.sql: |
-      DROP USER IF EXISTS 'pepito'@'localhost';
-      DROP USER IF EXISTS 'juanito'@'%';
-      FLUSH PRIVILEGES;
-      CREATE USER 'pepito'@'localhost' IDENTIFIED BY '1234';
-      GRANT ALL PRIVILEGES ON *.* TO 'pepito'@'localhost' WITH GRANT OPTION;
-      CREATE USER 'juanito'@'%' IDENTIFIED BY '1234';
-      GRANT ALL PRIVILEGES ON *.* TO 'juanito'@'%' WITH GRANT OPTION;
-      FLUSH PRIVILEGES;
-
-      DROP DATABASE IF EXISTS p1docker;
-
-      CREATE DATABASE p1docker;
-
-      USE p1docker;
-
-      DROP TABLE IF EXISTS `productes`;
-      CREATE TABLE `productes` (
-        `idp` int NOT NULL,
-        `nomarticle` varchar(45) NOT NULL,
-        `preu` float DEFAULT NULL,
-        PRIMARY KEY (`idp`)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-      INSERT INTO `productes` VALUES (1,'Cargol del 7',0.1),(2,'Auriculars trencats',1.5),(3,'Somachigun',650.8),(4,'Plasters',5.99),(5,'Paquet Celtas',3.6);
+    CREATE DATABASE p1docker;
+    USE p1docker;
+    DROP TABLE IF EXISTS productes;
+    CREATE TABLE productes (
+      idp int NOT NULL,
+      nomarticle varchar(45) NOT NULL,
+      preu float DEFAULT NULL,
+      PRIMARY KEY (idp)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    
+    INSERT INTO productes VALUES 
+    (1,'Cargol del 7',0.1),
+    (2,'Auriculars trencats',1.5),
+    (3,'Somachigun',650.8),
+    (4,'Plasters',5.99),
+    (5,'Paquet Celtas',3.6);
 
 ---
 # DB Deployment
@@ -115,48 +110,48 @@ metadata:
   labels:
     app: mysql
     type: backend
-  spec:
-    selector:
-      matchLabels:
+spec:
+  selector:
+    matchLabels:
+      app: mysql
+  replicas: 1
+  template:
+    metadata:
+      labels:
         app: mysql
-    replicas: 1
-    template:
-      metadata:
-        labels:
-          app: mysql
-          type: backend
-      spec:
-        containers:
-        - name: mysql-container
-          image: mysql:5.7
-          ports:
-            - containerPort: 3306
-              name: db-port
-          env:
-            - name: MYSQL_ROOT_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: mysql-pass
-                  key: dbpassword
-          resources:
-            requests:
-              memory: "250Mi"  # 250 Mebibytes
-              cpu: "200m"      # 200 Millicores (0.2 de CPU)
-            limits:
-              memory: "250Mi"
-              cpu: "400m"
-          volumeMounts:
-          - name: vol1
-            mountPath: /var/lib/mysql
-          - name: mysql-initdb
-            mountPath: /docker-entrypoint-initdb.d
-        volumes:
+        type: backend
+    spec:
+      containers:
+      - name: mysql-container
+        image: mysql:5.7
+        ports:
+          - containerPort: 3306
+            name: db-port
+        env:
+          - name: MYSQL_ROOT_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: mysql-pass
+                key: dbpassword
+        resources:
+          requests:
+            memory: "250Mi"  # 250 Mebibytes
+            cpu: "200m"      # 200 Millicores (0.2 de CPU)
+          limits:
+            memory: "250Mi"
+            cpu: "400m"
+        volumeMounts:
         - name: vol1
-          PersistentVolumeClaim:
-            claimName: pvc-provadir
+          mountPath: /var/lib/mysql
         - name: mysql-initdb
-          configMap:
-            name: mysql-initdb-config
+          mountPath: /docker-entrypoint-initdb.d
+      volumes:
+      - name: vol1
+        persistentVolumeClaim:
+          claimName: pvc-provadir
+      - name: mysql-initdb
+        configMap:
+          name: mysql-initdb-config
 
 ---
 
@@ -173,14 +168,14 @@ spec:
   ports:
     - port: 3306
       targetPort: 3306
-  clusterIP: 10.96.3.110
+  clusterIP: 10.96.3.33
 
 ---
 # Servei ClusterIP
 apiVersion: v1
 kind: Service
 metadata:
-  name: nodeport-httpd
+  name: clusterip-httpd
   namespace: grup3
 spec:
   type: ClusterIP
@@ -191,5 +186,5 @@ spec:
     - name: http
       port: 80
       targetPort: 80
-  clusterIP: 10.96.3.104
+  clusterIP: 10.96.3.44
 
