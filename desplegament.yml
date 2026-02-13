@@ -21,7 +21,7 @@ data:
   dbpassword: cGVwaXRv  # echo -n 'pepito' | base64
 
 ---
-# Deployment principal 
+# Deployment principal
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -32,7 +32,7 @@ metadata:
     type: frontend
 spec:
   selector:
-    matchLabels: 
+    matchLabels:  # Tipus afegit al match labels
       app: httpd
       type: frontend
   replicas: 1
@@ -92,8 +92,8 @@ data:
       preu float DEFAULT NULL,
       PRIMARY KEY (idp)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-    
-    INSERT INTO productes VALUES 
+
+    INSERT INTO productes VALUES
     (1,'Cargol del 7',0.1),
     (2,'Auriculars trencats',1.5),
     (3,'Somachigun',650.8),
@@ -186,5 +186,4 @@ spec:
     - name: http
       port: 80
       targetPort: 80
-  clusterIP: 10.96.3.44
-
+  clusterIP: 10.96.3.101  #Ip en el rang del cluster
