@@ -82,7 +82,7 @@ metadata:
   name: origensql
   namespace: grup3
 data:
-  source: https://raw.githubusercontent.com/eto-4/KubernetesT3B/refs/heads/main/bd.sql
+  source: https://raw.githubusercontent.com/eto-4/KubernetesT3B/refs/heads/main/bd.sql?token=GHSAT0AAAAAADM7QGBPQBNQYM5VF63XRF422MZ4LOA
 
 ---
 # DB Deployment
@@ -127,7 +127,7 @@ spec:
             mountPath: /work
       containers:
       - name: mysql-container
-        image: mysql:5.7
+        image: mysql:latest
         ports:
           - containerPort: 3306
             name: db-port
