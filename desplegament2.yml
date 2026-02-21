@@ -1,0 +1,177 @@
+# Credecials/Secret kube0
+apiVersion: v1
+data:
+  .dockerconfigjson: eyJhdXRocyI6eyJrdWJlMC5sYWNldGFuaWEuY2F0Ijp7InVzZXJuYW1lIjoiZ3J1cDMiLCJwYXNzd29yZCI6IkhiRlNlVkxYTE8xIiwiYXV0aCI6IlozSjFjRE02U0dKR1UyVldURmhNVHpFPSJ9fX0=
+kind: Secret
+metadata:
+  creationTimestamp: null
+  name: credencials-kube0
+  namespace: grup3
+type: kubernetes.io/dockerconfigjson
+
+---
+# Credencials/Secret PW DB
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mysql-pass
+  namespace: grup3
+type: Opaque
+data:
+  dbpassword: cGVwaXRv  # echo -n 'pepito' | base64
+
+---
+# Deployment principal
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: desplegament-httpd
+  namespace: grup3
+  labels:
+    app: httpd
+    type: frontend
+spec:
+  selector:
+    matchLabels:  # Tipus afegit al match labels
+      app: httpd
+      type: frontend
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: httpd
+        type: frontend
+    spec:
+      containers:
+        - name: httpdcontainer-a
+          imagePullPolicy: Always
+          image: kube0.lacetania.cat/grup3/servidor.php:latest
+          ports:
+            - containerPort: 80
+              name: http-port
+          resources:
+            requests:
+              memory: "150Mi"   # 250 Mebibytes
+              cpu: "100m"       # 200 Millicores (0.2 de CPU)
+            limits:
+              memory: "250Mi"
+              cpu: "200m"
+      imagePullSecrets:
+        - name: credencials-kube0
+
+---
+# Config map
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: origensql
+  namespace: grup3
+data:
+  source: https://raw.githubusercontent.com/eto-4/KubernetesT3B/refs/heads/main/bd.sql
+
+---
+# DB Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-deployment
+  namespace: grup3
+  labels:
+    app: mysql
+    type: backend
+spec:
+  selector:
+    matchLabels:
+      app: mysql
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: mysql
+        type: backend
+    spec:
+      initContainers:
+      - name: init-sql-downloader
+        image: busybox
+        command: ["wget", "-O", "/work/init.sql", "$(SQLSOURCE)"]
+        env:
+          - name: SQLSOURCE
+            valueFrom:
+              configMapKeyRef:
+                name: origensql
+                key: source
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "64Mi"
+            cpu: "100m"
+        volumeMounts:
+          - name: workdir
+            mountPath: /work
+      containers:
+      - name: mysql-container
+        image: mysql:5.7
+        ports:
+          - containerPort: 3306
+            name: db-port
+        env:
+          - name: MYSQL_ROOT_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: mysql-pass
+                key: dbpassword
+        resources:
+          requests:
+            memory: "250Mi"  # 250 Mebibytes
+            cpu: "200m"      # 200 Millicores (0.2 de CPU)
+          limits:
+            memory: "250Mi"
+            cpu: "400m"
+        volumeMounts:
+        - name: vol1
+          mountPath: /var/lib/mysql
+        - name: workdir
+          mountPath: /docker-entrypoint-initdb.d
+      volumes:
+      - name: vol1
+        persistentVolumeClaim:
+          claimName: pvc-provadir
+      - name: workdir
+        emptyDir: {}
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: clusterip-bd
+  namespace: grup3
+spec:
+  type: ClusterIP
+  selector:
+    app: mysql
+    type: backend
+  ports:
+    - port: 3306
+      targetPort: 3306
+  clusterIP: 10.96.3.33
+
+---
+# Servei ClusterIP
+apiVersion: v1
+kind: Service
+metadata:
+  name: clusterip-httpd
+  namespace: grup3
+spec:
+  type: ClusterIP
+  selector:
+    app: httpd
+    type: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+  clusterIP: 10.96.3.101  #Ip en el rang del cluster

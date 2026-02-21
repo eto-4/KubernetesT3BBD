@@ -82,7 +82,7 @@ metadata:
   name: origensql
   namespace: grup3
 data:
-  source: https://github.com/eto-4/KubernetesT3B/blob/main/bd.sql
+  source: https://raw.githubusercontent.com/eto-4/KubernetesT3B/refs/heads/main/bd.sql
 
 ---
 # DB Deployment
@@ -105,6 +105,26 @@ spec:
         app: mysql
         type: backend
     spec:
+      initContainers:
+      - name: init-sql-downloader
+        image: busybox
+        command: ["wget", "-O", "/work/init.sql", "$(SQLSOURCE)"]
+        env:
+          - name: SQLSOURCE
+            valueFrom:
+              configMapKeyRef:
+                name: origensql
+                key: source
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "64Mi"
+            cpu: "100m"
+        volumeMounts:
+          - name: workdir
+            mountPath: /work
       containers:
       - name: mysql-container
         image: mysql:5.7
@@ -127,15 +147,14 @@ spec:
         volumeMounts:
         - name: vol1
           mountPath: /var/lib/mysql
-        - name: mysql-initdb
+        - name: workdir
           mountPath: /docker-entrypoint-initdb.d
       volumes:
       - name: vol1
         persistentVolumeClaim:
           claimName: pvc-provadir
-      - name: mysql-initdb
-        configMap:
-          name: mysql-initdb-config
+      - name: workdir
+        emptyDir: {}
 
 ---
 
